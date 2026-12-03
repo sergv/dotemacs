@@ -1496,6 +1496,7 @@ If WAIT is nil, abort if Dante is busy.  Pass the dante buffer to CONT"
   "Append a debug message MSG to the current buffer.
 Do so iff CATEGORY is enabled in variable `dante-debug'."
   (when (memq category dante-debug)
+    (apply #'message msg objects)
     (goto-char (1- (point-max)))
     (insert (apply #'format msg objects))))
 
