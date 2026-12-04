@@ -1400,18 +1400,6 @@ If WAIT is nil, abort if Dante is busy.  Pass the dante buffer to CONT"
         (funcall cont ghci-buf))
     (dante-start cont)))
 
-(defcustom dante-load-flags
-  '()
-  "Flags to set whenever GHCi is started."
-  :type (cons 'set (--map (list 'const :tag (concat (car it) ": " (cadr it)) (car it))
-                          '(("+c" "Gather type information (necessary for `dante-type-at')")
-                            ("-Wall" "Report all warnings")
-                            ("-ferror-spans" "Report span in error messages (used in flymake only)")
-                            ("-fdefer-typed-holes" "Accept typed holes, so that completion/type-at continues to work then.")
-                            ("-Wwarn=missing-home-modules" "Do not error-out if a module is missing in .cabal file")
-                            ("-fdiagnostics-color=never" "No color codes in error messages (color codes will trigger bugs in Dante)")
-                            ("-fno-diagnostics-show-caret" "Cleaner error messages for GHC >=8.2 (ignored by earlier versions)")))))
-
 (defun dante--make-file-process (name buf program args filter sentinel)
   (let ((fh (find-file-name-handler default-directory 'dante--make-file-process)))
     (if fh
