@@ -13,7 +13,6 @@
   (require 'macro-util)
   (require 'vim-ex))
 
-(defvar dante-check-force-interpret)
 (defvar flycheck-check-syntax-automatically)
 (defvar flycheck-checker)
 (defvar flycheck-current-errors)
