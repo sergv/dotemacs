@@ -321,12 +321,12 @@ targets and components about current buffer’s ghci session."
     (concat "dist-newstyle/" name)))
 
 (defconst dante-ghci-check-static-options
-  '("-fdefer-typed-holes"
+  '("-Wwarn=inconsistent-flags"
+    "-Wwarn=missing-home-modules"
+    "-fdefer-typed-holes"
     "-fdiagnostics-color=always"
     "-ferror-spans"
     "-fno-diagnostics-show-caret"
-    "-Wwarn=inconsistent-flags"
-    "-Wwarn=missing-home-modules"
 
     ;; Make dante checker not error out if cabal file contains
     ;; -Werror. Pass -Wwarn during initialization at runtime to
@@ -341,19 +341,19 @@ targets and components about current buffer’s ghci session."
   "GHCi options passed via :set on stdin.")
 
 (defconst dante-ghci-repl-options
-  '("-fbyte-code"
-    "-Wall"
+  '("-Wall"
     "-Wcompat"
-    "-Wname-shadowing"
-    "-Wincomplete-uni-patterns"
     "-Wincomplete-record-updates"
+    "-Wincomplete-uni-patterns"
+    "-Wname-shadowing"
     "-Wno-missing-home-modules"
     "-Wno-type-defaults"
-    "-fdiagnostics-color=always"
     "-dsuppress-module-prefixes"
-    "-fshow-loaded-modules"
-    "-fprint-potential-instances"
+    "-fbyte-code"
     "-fdefer-typed-holes"
+    "-fdiagnostics-color=always"
+    "-fprint-potential-instances"
+    "-fshow-loaded-modules"
     "-no-ignore-dot-ghci")
   "GHCi options for interactive REPL.")
 
