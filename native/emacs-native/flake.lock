@@ -168,11 +168,11 @@
         ]
       },
       "locked": {
-        "lastModified": 1796260943,
-        "narHash": "sha256-m6cRU1olFlnNcl1FX7TjO2WYIc4eUd5Y3vQkYsp5Zb4=",
+        "lastModified": 1796494118,
+        "narHash": "sha256-AVTCKkqno7tHPrJlP2//hleTUo2VSm5eYrOQpfR1oJU=",
         "owner": "sergv",
         "repo": "haskell-nixpkgs-improvements",
-        "rev": "48ffcd2c33596ae74e186b6d28b465d5a5b42651",
+        "rev": "4c3475504d652bd7680375e694a1a0a6a0f1bbe0",
         "type": "github"
       },
       "original": {
