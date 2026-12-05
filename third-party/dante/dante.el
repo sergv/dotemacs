@@ -830,7 +830,7 @@ When the universal argument INSERT is non-nil, insert the type in the buffer."
                  (dante--ghc-subexp thing)
                (error "No thing at point"))))
     (lcr-spawn
-      (lcr-call dante-async-load-current-buffer nil nil)
+      (lcr-call dante-async-load-current-buffer t nil)
       (let ((ty (lcr-call dante-async-call (concat ":type-at " tap))))
         (funcall consume ty)))))
 
@@ -922,7 +922,20 @@ and over."
         (setq dante-interpreted interpret)
         (puthash (dante-local-name fname) src-fname dante-original-buffer-map)
         ;; GHCi will interpret the buffer if both ‘-fbyte-code’ and ‘:l *’ are used.
-        (lcr-call dante-async-call (if interpret ":set -fbyte-code" ":set -fobject-code"))
+        (lcr-call dante-async-call
+                  (if interpret
+                      (let ((time (current-time)))
+                        ;; Set modtime of the underlying file to make ghc really reload it.
+                        ;; Otherwise it might reuse .o file that’s lying around and not
+                        ;; recompute results of ‘:set +c’ which will result in :type-at
+                        ;; not working.
+                        (set-file-times fname time)
+                        (when-let* ((visiting-buf (get-file-buffer fname)))
+                          (with-current-buffer visiting-buf
+                            ;; Sync buffer’s recorded modtime so that auto-revert won’t trigger.
+                            (set-visited-file-modtime time)))
+                        ":set -fbyte-code")
+                    ":set -fobject-code"))
         (with-current-buffer ghci-buf
           (setq-local dante-status 'loading)
           (dante-async-write (if same-target
@@ -1455,17 +1468,21 @@ If WAIT is nil, abort if Dante is busy.  Pass the dante buffer to CONT"
             (process-command process)))
     (dante--set-checker-state! 'starting ghci-buf)
     (lcr-call dante-async-call
-              (s-join "\n" (--map (concat ":set " it)
-                                  (append dante-ghci-check-dynamic-options
-                                          (list "local-config ignore"
-                                                ;; Empty continuation prompt so that output
-                                                ;; of :{ will be correctly identified.
-                                                "prompt-cont \"\""
+              (s-join "\n"
+                      (append
+                       (--map (concat ":seti " it)
+                              (list "-XOverloadedStrings"))
+                       (--map (concat ":set " it)
+                              (append dante-ghci-check-dynamic-options
+                                      (list "local-config ignore"
+                                            ;; Empty continuation prompt so that output
+                                            ;; of :{ will be correctly identified.
+                                            "prompt-cont \"\""
 
-                                                ;; Must go last since only after that command
-                                                ;; we’ll stat expecting GHCi responses delimited by
-                                                ;; this prompt.
-                                                "prompt \"\\4%s|\"")))))
+                                            ;; Must go last since only after that command
+                                            ;; we’ll stat expecting GHCi responses delimited by
+                                            ;; this prompt.
+                                            "prompt \"\\4%s|\""))))))
     (let* ((paths (lcr-call dante-async-call ":show paths"))
            (dir (dante--extract-current-working-directory-from-show-paths paths)))
       (with-current-buffer ghci-buf
@@ -1754,12 +1771,12 @@ Search upwards in the directory structure, starting from FILE (or
 
 (cl-defmethod xref-backend-definitions ((_backend (eql dante)) symbol)
   (lcr-spawn-and-wait
-   (lcr-call dante-async-load-current-buffer nil nil)
+   (lcr-call dante-async-load-current-buffer t nil)
    (dante--make-xrefs (lcr-call dante-async-call (concat ":loc-at " symbol)))))
 
 (cl-defmethod xref-backend-references ((_backend (eql dante)) symbol)
   (lcr-spawn-and-wait
-   (lcr-call dante-async-load-current-buffer nil nil)
+   (lcr-call dante-async-load-current-buffer t nil)
    (dante--make-xrefs (lcr-call dante-async-call (concat ":uses " symbol)))))
 
 (add-hook 'xref-backend-functions 'dante--xref-backend)
@@ -1817,7 +1834,7 @@ The command block is indicated by the >>> symbol."
                        dante-exec-default)))
   (dante--set-checker-state! 'running)
   (lcr-spawn
-    (lcr-call dante-async-load-current-buffer nil nil)
+    (lcr-call dante-async-load-current-buffer t nil)
     (message "%s" (lcr-call dante-async-call command))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
