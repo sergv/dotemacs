@@ -58,7 +58,7 @@
       "module import search paths:"
       "  .")))))
 
-(ert-deftest z-dante-tests/simple-check-project-1 ()
+(defun z-dante-tests/simple-check-project-1--impl (check-count)
   (unless (executable-find dante-cabal-executable)
     (ert-skip "cabal not available"))
   (unless (executable-find "ghc")
@@ -76,18 +76,20 @@
 
     (delete-directory (dante-config/build-dir (dante-get-config)) t)
 
-    (dante-tests/check-buffer-and-assert-when-done
-     (should (not (null flycheck-current-errors)))
+    ;; Do multiple checks in a row to make sure that reloading doesn’t lose errors.
+    (dotimes (_ check-count)
+      (dante-tests/check-buffer-and-assert-when-done
+       (should (not (null flycheck-current-errors)))
 
-     (let ((err (--find (string-suffix-p "Baz.hs" (flycheck-error-filename it) t)
-                        flycheck-current-errors)))
-       (should (not (null err)))
-       (should (dante-tests--paths= (flycheck-error-filename err)
-                                    (concat dante-test-data/simple-check-test-project "/src/Bar/Baz.hs")))
-       (should (= (flycheck-error-line err) 10))
-       (should (string-search "GHC-25897" (flycheck-error-message err)))
-       (should (string-search "Couldn't match expected type ‘b’ with actual type ‘a’"
-                              (flycheck-error-message err)))))
+       (let ((err (--find (string-suffix-p "Baz.hs" (flycheck-error-filename it) t)
+                          flycheck-current-errors)))
+         (should (not (null err)))
+         (should (dante-tests--paths= (flycheck-error-filename err)
+                                      (concat dante-test-data/simple-check-test-project "/src/Bar/Baz.hs")))
+         (should (= (flycheck-error-line err) 10))
+         (should (string-search "GHC-25897" (flycheck-error-message err)))
+         (should (string-search "Couldn't match expected type ‘b’ with actual type ‘a’"
+                                (flycheck-error-message err))))))
 
     (progn
       (flycheck-enhancements-next-error-with-wraparound)
@@ -114,6 +116,12 @@
       (dante-tests/type-at-point-and-assert-when-done
        ty
        (should (string= ty "baz :: forall a b. a -> b"))))))
+
+(ert-deftest z-dante-tests/simple-check-project-1a ()
+  (z-dante-tests/simple-check-project-1--impl 1))
+
+(ert-deftest z-dante-tests/simple-check-project-1b ()
+  (z-dante-tests/simple-check-project-1--impl 2))
 
 (ert-deftest z-dante-tests/simple-check-project-2 ()
   (unless (executable-find dante-cabal-executable)

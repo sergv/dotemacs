@@ -830,7 +830,7 @@ When the universal argument INSERT is non-nil, insert the type in the buffer."
                  (dante--ghc-subexp thing)
                (error "No thing at point"))))
     (lcr-spawn
-      (lcr-call dante-async-load-current-buffer t nil)
+      (lcr-call dante-async-load-current-buffer t nil nil)
       (let ((ty (lcr-call dante-async-call (concat ":type-at " tap))))
         (funcall consume ty)))))
 
@@ -874,7 +874,7 @@ When the universal argument INSERT is non-nil, insert the type in the buffer."
   "Get the info about the IDENT at point."
   (interactive (list (dante-ident-at-point)))
   (lcr-spawn
-    (lcr-call dante-async-load-current-buffer t nil)
+    (lcr-call dante-async-load-current-buffer t nil nil)
     (let ((help-xref-following nil)
           (origin (buffer-name))
           (info (lcr-call dante-async-call (format ":info %s" ident))))
@@ -898,11 +898,15 @@ When the universal argument INSERT is non-nil, insert the type in the buffer."
 (defvar dante-original-buffer-map (make-hash-table :test 'equal)
   "Hash table from (local) temp file names to the file they originate.")
 
-(lcr-def dante-async-load-current-buffer (interpret err-fn)
+(lcr-def dante-async-load-current-buffer (interpret force-fresh-load err-fn)
   "Load and maybe INTERPRET the temp file for current buffer.
 Interpreting puts all symbols from the current module in
 scope.  Compiling avoids re-interpreting the dependencies over
-and over."
+and over.
+
+FORCE-FRESH-LOAD is for making sure module is loaded with :l! so that it will
+reliably print error messages when we don’t want to involve temporary fingerprint
+and just make GHCi really load a file one more time."
   (let* ((curr-buf (current-buffer))
          (resolved-buf (resolve-to-base-buffer curr-buf))
          (fingerprint (sha1 curr-buf))
@@ -915,7 +919,10 @@ and over."
          (same-target (and (or dante-interpreted (not interpret))
                            (s-equals? (dante-check-ghci-state/loaded-file ghci-state)
                                       src-fname))))
-    (if (and unchanged same-target) ; see #52
+    (if (and unchanged
+             same-target
+             (not force-fresh-load))
+        ;; see #52
         (dante-check-ghci-state/load-message ghci-state)
       (let ((fname (lcr-call dante-check--get-file-to-load src-fname curr-buf)))
         (setq dante-temp-fingerprint fingerprint)
@@ -938,7 +945,8 @@ and over."
                     ":set -fobject-code"))
         (with-current-buffer ghci-buf
           (setq-local dante-status 'loading)
-          (dante-async-write (if same-target
+          (dante-async-write (if (and same-target
+                                      (not force-fresh-load))
                                  ":r!"
                                (concat ":l! *"
                                        (dante-local-name fname))))
@@ -966,7 +974,7 @@ won’t have any effect (ghci’s recompilation avoidance will make it skip doin
   (if (eq (awhen (dante-get-ghci-state) (dante-check-ghci-state/checker-state it)) 'dead)
       (funcall cont 'interrupted)
     (lcr-spawn
-      (let* ((messages (lcr-call dante-async-load-current-buffer dante-check-force-interpret nil))
+      (let* ((messages (lcr-call dante-async-load-current-buffer dante-check-force-interpret dante-check-force-interpret nil))
              ;; todo: map current buffer to base buffer if it’s an indirect one?
              (temp-file (dante-local-name (dante-get-filename-to-load (current-buffer)))))
         (funcall cont
@@ -1053,7 +1061,7 @@ CHECKER and BUFFER are added if the error is in TEMP-FILE."
 ;; Company integration (auto-completion)
 
 (lcr-def dante-complete (prefix)
-  (lcr-call dante-async-load-current-buffer nil nil)
+  (lcr-call dante-async-load-current-buffer nil nil nil)
   (let* ((reply (lcr-call dante-async-call (format ":complete repl %S" prefix)))
          (lines (s-lines reply))
          (common (nth 2 (read (concat "(" (car lines) ")")))))
@@ -1771,12 +1779,12 @@ Search upwards in the directory structure, starting from FILE (or
 
 (cl-defmethod xref-backend-definitions ((_backend (eql dante)) symbol)
   (lcr-spawn-and-wait
-   (lcr-call dante-async-load-current-buffer t nil)
+   (lcr-call dante-async-load-current-buffer t nil nil)
    (dante--make-xrefs (lcr-call dante-async-call (concat ":loc-at " symbol)))))
 
 (cl-defmethod xref-backend-references ((_backend (eql dante)) symbol)
   (lcr-spawn-and-wait
-   (lcr-call dante-async-load-current-buffer t nil)
+   (lcr-call dante-async-load-current-buffer t nil nil)
    (dante--make-xrefs (lcr-call dante-async-call (concat ":uses " symbol)))))
 
 (add-hook 'xref-backend-functions 'dante--xref-backend)
@@ -1798,7 +1806,7 @@ The command block is indicated by the >>> symbol."
     (while (looking-at-p " *--") (forward-line -1))
     (forward-line)
     (lcr-spawn
-      (lcr-call dante-async-load-current-buffer t nil)
+      (lcr-call dante-async-load-current-buffer t nil nil)
       (while (search-forward-regexp " *-- +>>>" (line-end-position) t 1)
         ;; found a command; execute it and replace the result.
         (let ((_cmd-start (match-end 0))
@@ -1834,7 +1842,7 @@ The command block is indicated by the >>> symbol."
                        dante-exec-default)))
   (dante--set-checker-state! 'running)
   (lcr-spawn
-    (lcr-call dante-async-load-current-buffer t nil)
+    (lcr-call dante-async-load-current-buffer t nil nil)
     (message "%s" (lcr-call dante-async-call command))))
 
 ;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;;
@@ -1870,7 +1878,7 @@ The command block is indicated by the >>> symbol."
                                     (-non-nil
                                      (--map (dante-fm-message it src-buffer temp-file) messages)))))))
           (when (funcall token-guard) ; don't try to load if we're too late.
-            (let ((messages (lcr-call dante-async-load-current-buffer nil msg-fn)))
+            (let ((messages (lcr-call dante-async-load-current-buffer nil nil msg-fn)))
               (when nothing-done ; clears previous messages and deals with #52
                 ;; this can happen when the file did not change
                 (funcall msg-fn messages)))))))))

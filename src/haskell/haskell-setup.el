@@ -186,7 +186,7 @@ regexps to not be confused by the instance location."
     (unless ghci-root
       (error "GHCi not ready yet"))
     (lcr-spawn
-      (let ((_load_messages (lcr-call dante-async-load-current-buffer t nil))
+      (let ((_load_messages (lcr-call dante-async-load-current-buffer t nil nil))
             (locations (lcr-call dante-async-call
                                  (concat ":loc-at " (dante--ghc-subexp dante-ident-bounds)))))
         (if-let* ((ghci-tags
