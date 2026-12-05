@@ -186,7 +186,7 @@ regexps to not be confused by the instance location."
     (unless ghci-root
       (error "GHCi not ready yet"))
     (lcr-spawn
-      (let ((_load_messages (lcr-call dante-async-load-current-buffer nil nil))
+      (let ((_load_messages (lcr-call dante-async-load-current-buffer t nil))
             (locations (lcr-call dante-async-call
                                  (concat ":loc-at " (dante--ghc-subexp dante-ident-bounds)))))
         (if-let* ((ghci-tags
@@ -216,8 +216,7 @@ regexps to not be confused by the instance location."
                                     ghci-tags)
                              t
                              "Choose symbol\n\n")))
-          (let* ((_load-message (lcr-call dante-async-load-current-buffer t nil))
-                 (raw-info (lcr-call dante-async-call (concat ":i " identifier)))
+          (let* ((raw-info (lcr-call dante-async-call (concat ":i " identifier)))
                  (info (haskell-dante--strip-instances-from-ghci-info raw-info)))
             ;; Parse ghci responses, they may narrow down the result.
             (save-match-data
