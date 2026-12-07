@@ -1284,6 +1284,7 @@ which may be different from SRC-FNAME if e.g. preprocessing was performed."
   "Get full build directory to component specified in the configuration CFG.
 E.g.
 /tmp/dist/dante/dante-233ed377513e0d49b904b94c75fa53a52976c9a3/build/x86_64-linux/ghc-9.12.2/emacs-dante-simple-check-test-project-with-hsc-0.1/noopt
+/tmp/dist/dante/dante-XXXXX/build/x86_64-linux/ghc-9.14.2/vector-quicksort-0.2/b/vector-quicksort-bench/noopt/build/vector-quicksort-bench/vector-quicksort-bench-tmp/ForeignSorting.hs
 "
   (cl-assert (dante-config-p cfg))
   (let ((component (dante-config-resolve-cabal-component cfg)))
@@ -1305,14 +1306,27 @@ E.g.
                  (concat "/" it)))))
         ;; NB cannot rely on existence of returned directory here because we may get called
         ;; before directory is created.
-
-        (if is-repl?
-            (concat build-dir
-                    "/"
-                    (cabal-component/build-dir component))
-          (concat build-dir
-                  "/noopt/"
-                  (cabal-component/build-dir component)))))))
+        (cond
+          (is-repl?
+           (concat build-dir
+                   "/"
+                   (cabal-component/build-dir component)))
+          ((string= "lib" (cabal-component/type component))
+           (concat build-dir
+                   "/noopt/"
+                   (cabal-component/build-dir component)))
+          (t
+           (concat build-dir
+                   (let ((name (cabal-component/name component)))
+                     (pcase (cabal-component/type component)
+                       ("lib"       "")
+                       ("lib-named" (concat "/l/" name))
+                       ("flib"      (concat "/f/" name))
+                       ("exe"       (concat "/x/" name))
+                       ("test"      (concat "/t/" name))
+                       ("bench"     (concat "/b/" name))))
+                   "/noopt/"
+                   (cabal-component/build-dir component))))))))
 
 ;; E.g /tmp/dist/dante/dante-233ed377513e0d49b904b94c75fa53a52976c9a3/build/x86_64-linux/ghc-9.12.2/emacs-dante-simple-check-test-project-with-hsc-0.1/build/Bar/Baz.hs
 (defun dante-get-filename-to-load--hsc2hs (buf)
