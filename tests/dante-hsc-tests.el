@@ -22,10 +22,13 @@
 (defconst dante-test-data/simple-check-test-project-with-hsc-archive
   (concat dante-test-data/resources-root "/dante/simple-check-project-with-hsc.zip"))
 
+(defconst dante-test-data/simple-check-test-project-with-hsc-in-exe-archive
+  (concat dante-test-data/resources-root "/dante/simple-check-project-with-hsc-in-exe.zip"))
+
 (defconst dante-test-data/simple-repl-test-project-with-hsc
   (concat dante-test-data/resources-root "/dante/simple-repl-project-with-hsc"))
 
-(ert-deftest z-dante-tests/check-hsc-project-1 ()
+(defun z-dante-tests/check-hsc-project-1--impl (check-count)
   (unless (executable-find dante-cabal-executable)
     (ert-skip "cabal not available"))
   (unless (executable-find "ghc")
@@ -49,25 +52,8 @@
 
         (delete-directory (dante-config/build-dir (dante-get-config)) t)
 
-        (dante-tests/check-buffer-and-assert-when-done
-         (should (not (null flycheck-current-errors)))
-
-         (let ((err (--find (string-suffix-p "Baz.hsc" (flycheck-error-filename it) t)
-                            flycheck-current-errors)))
-           (should (not (null err)))
-           (should (dante-tests--paths= (flycheck-error-filename err)
-                                        (concat proj-dir "/src/Bar/Baz.hsc")))
-           (should (= (flycheck-error-line err) 18))
-           (should (string-search "GHC-25897" (flycheck-error-message err)))
-           (should (string-search "Couldn't match expected type ‘a’ with actual type ‘CDoubleTyp’"
-                                  (flycheck-error-message err)))))
-
-        (progn
-          (flycheck-enhancements-next-error-with-wraparound)
-
-          (should (dante-tests--paths= (concat proj-dir "/src/Bar/Baz.hsc")
-                                       (buffer-file-name)))
-
+        ;; Do multiple checks in a row to make sure that reloading doesn’t lose errors.
+        (dotimes (_ check-count)
           (dante-tests/check-buffer-and-assert-when-done
            (should (not (null flycheck-current-errors)))
 
@@ -79,7 +65,28 @@
              (should (= (flycheck-error-line err) 18))
              (should (string-search "GHC-25897" (flycheck-error-message err)))
              (should (string-search "Couldn't match expected type ‘a’ with actual type ‘CDoubleTyp’"
-                                    (flycheck-error-message err)))))        )
+                                    (flycheck-error-message err))))))
+
+        (progn
+          (flycheck-enhancements-next-error-with-wraparound)
+
+          (should (dante-tests--paths= (concat proj-dir "/src/Bar/Baz.hsc")
+                                       (buffer-file-name)))
+
+          ;; Do multiple checks in a row to make sure that reloading doesn’t lose errors.
+          (dotimes (_ check-count)
+            (dante-tests/check-buffer-and-assert-when-done
+             (should (not (null flycheck-current-errors)))
+
+             (let ((err (--find (string-suffix-p "Baz.hsc" (flycheck-error-filename it) t)
+                                flycheck-current-errors)))
+               (should (not (null err)))
+               (should (dante-tests--paths= (flycheck-error-filename err)
+                                            (concat proj-dir "/src/Bar/Baz.hsc")))
+               (should (= (flycheck-error-line err) 18))
+               (should (string-search "GHC-25897" (flycheck-error-message err)))
+               (should (string-search "Couldn't match expected type ‘a’ with actual type ‘CDoubleTyp’"
+                                      (flycheck-error-message err))))))        )
 
         (progn
           (goto-char (point-min))
@@ -99,6 +106,12 @@
 
           (dante-tests/check-buffer-and-assert-when-done
            (should (null flycheck-current-errors))))))))
+
+(ert-deftest z-dante-tests/check-hsc-project-1a ()
+  (z-dante-tests/check-hsc-project-1--impl 1))
+
+(ert-deftest z-dante-tests/check-hsc-project-1b ()
+  (z-dante-tests/check-hsc-project-1--impl 2))
 
 (ert-deftest z-dante-tests/check-hsc-project-2 ()
   (unless (executable-find dante-cabal-executable)
@@ -165,6 +178,81 @@
          (should (string= (buffer-file-name)
                           (concat proj-dir "/src/Foo.hs")))
          (should (not (null flycheck-current-errors))))))))
+
+(ert-deftest z-dante-tests/check-hsc-project-3-hsc-in-exe ()
+  (unless (executable-find dante-cabal-executable)
+    (ert-skip "cabal not available"))
+  (unless (executable-find "ghc")
+    (ert-skip "ghc not available"))
+
+  (test-utils--with-unzipped-project
+      dante-test-data/simple-check-test-project-with-hsc-in-exe-archive
+      tmp-dir
+
+    (let ((proj-dir (concat tmp-dir "/simple-check-project-with-hsc-in-exe")))
+      (dante-tests/with-file
+          (concat proj-dir "/src/Foo.hs")
+        (should (derived-mode-p 'haskell-ts-base-mode))
+        (should flycheck-mode)
+        (should dante-mode)
+
+        (should (string= (dante-config-resolve-cabal-target (dante-get-config))
+                         "emacs-dante-simple-check-test-project-with-hsc-in-exe:exe:foo"))
+
+        (should (eq 'build (dante-method/name (dante-config/method (dante-get-config)))))
+
+        (delete-directory (dante-config/build-dir (dante-get-config)) t)
+
+        (dante-tests/check-buffer-and-assert-when-done
+         (should (not (null flycheck-current-errors)))
+
+         (let ((err (--find (string-suffix-p "Baz.hsc" (flycheck-error-filename it) t)
+                            flycheck-current-errors)))
+           (should (not (null err)))
+           (should (dante-tests--paths= (flycheck-error-filename err)
+                                        (concat proj-dir "/src/Bar/Baz.hsc")))
+           (should (= (flycheck-error-line err) 18))
+           (should (string-search "GHC-25897" (flycheck-error-message err)))
+           (should (string-search "Couldn't match expected type ‘a’ with actual type ‘CDoubleTyp’"
+                                  (flycheck-error-message err)))))
+
+        (progn
+          (flycheck-enhancements-next-error-with-wraparound)
+
+          (should (dante-tests--paths= (concat proj-dir "/src/Bar/Baz.hsc")
+                                       (buffer-file-name)))
+
+          (dante-tests/check-buffer-and-assert-when-done
+           (should (not (null flycheck-current-errors)))
+
+           (let ((err (--find (string-suffix-p "Baz.hsc" (flycheck-error-filename it) t)
+                              flycheck-current-errors)))
+             (should (not (null err)))
+             (should (dante-tests--paths= (flycheck-error-filename err)
+                                          (concat proj-dir "/src/Bar/Baz.hsc")))
+             (should (= (flycheck-error-line err) 18))
+             (should (string-search "GHC-25897" (flycheck-error-message err)))
+             (should (string-search "Couldn't match expected type ‘a’ with actual type ‘CDoubleTyp’"
+                                    (flycheck-error-message err)))))        )
+
+        (progn
+          (goto-char (point-min))
+
+          (save-match-data
+            (search-forward "baz :: Double -> a"))
+
+          (delete-word -1)
+          (insert "CDoubleTyp")
+          (save-buffer)
+
+          (dante-tests/check-buffer-and-assert-when-done
+           (should (null flycheck-current-errors))))
+
+        (dante-tests/with-file
+            (concat proj-dir "/src/Foo.hs")
+
+          (dante-tests/check-buffer-and-assert-when-done
+           (should (null flycheck-current-errors))))))))
 
 (ert-deftest z-dante-tests/repl-hsc-project-1 ()
   (unless (executable-find dante-cabal-executable)

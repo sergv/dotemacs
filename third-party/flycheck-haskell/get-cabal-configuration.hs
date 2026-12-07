@@ -584,11 +584,12 @@ data ComponentType
 
 componentTypePrefix :: ComponentType -> C8.ByteString
 componentTypePrefix x = case x of
-  CTLibrary _      -> "lib"
-  CTForeignLibrary -> "flib"
-  CTExecutable     -> "exe"
-  CTTestSuite      -> "test"
-  CTBenchmark      -> "bench"
+  CTLibrary Nothing -> "lib"
+  CTLibrary Just{}  -> "lib-named"
+  CTForeignLibrary  -> "flib"
+  CTExecutable      -> "exe"
+  CTTestSuite       -> "test"
+  CTBenchmark       -> "bench"
 
 instance ToSexp ComponentType where
   toSexp = toSexp . componentTypePrefix
@@ -627,6 +628,7 @@ mkComponent cType cName cModulePath cModules cSourceDirs =
     buildDir :: UnixFilepath
     buildDir =
       mkUnixFilepathBS "build"
+
     componentBuildDir :: UnixFilepath
     componentBuildDir =
       buildDir `joinPaths`
