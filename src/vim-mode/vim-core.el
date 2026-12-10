@@ -17,7 +17,7 @@
 ;;
 ;; The motion type has no influence when the motion is just used to
 ;; move (point) but influences on which region of the buffer a certain
-;; command that requires a motion parameter works. If the motions
+;; command that requires a motion parameter works. If the motion
 ;; starts at point beg and ends at point end, characterwise inclusive
 ;; motions work on all characters from beg to end including end while
 ;; characterwise exclusive motions work on all characters from beg up
@@ -428,7 +428,7 @@ return the correct start-position of emacs-ranges, i.e.
 The result is modified depending on the motion type to
 return the correct end-position of emacs-ranges, i.e.
   - if motion is inclusive, 1 is added,
-  - if motion is exclusive, nothing is change,
+  - if motion is exclusive, nothing is changed,
   - if motion is line-wise, is always eol of the last line in the motion,
   - if motion is block 1 is added if and only if the end column
     is larger than or equal to the begin column and char at the end is not
