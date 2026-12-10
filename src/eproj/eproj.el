@@ -1014,8 +1014,7 @@ will be interpreted as NIL by this macro."
   "Reset all caching buffer-local values associated with eproj in all buffers"
   (dolist (buf (buffer-list))
     (with-current-buffer buf
-      (kill-local-variable 'eproj/buffer-initial-project-root-cache)
-      (kill-local-variable 'eproj/buffer-directory))))
+      (kill-local-variable 'eproj/buffer-initial-project-root-cache))))
 
 (defvar-local eproj/buffer-initial-project-root-cache nil
   "Is set to initial project root (i.e. string) for buffer containing this
@@ -1114,12 +1113,6 @@ given directory is what we’re after."
                  (not result))
         (error "Failed to infer project info for root %s" root))
       result)))
-
-(defvar-local eproj/buffer-directory nil
-  "Caches value computed by `eproj--get-buffer-directory'.
-
-Set to project that corresponds to buffer containing this variable or
-symbol 'unresolved.")
 
 ;;;###autoload
 (defun eproj-get-project-for-buf (buf)
@@ -1594,16 +1587,11 @@ not exist anywhere."
 (defun eproj--get-buffer-directory (buf)
   "Get directory associated with BUFFER, either through visited file
 or `default-directory', if no file is visited."
-  (eproj/evaluate-with-caching-buffer-local-var
-   ;; Take directory since the file visited by buf may not be
-   ;; under version control per se.
-   (or (and buffer-file-name
-            (file-name-directory buffer-file-name))
-       default-directory)
-   buf
-   eproj/buffer-directory
-   #'stringp))
-
+  ;; Take directory since the file visited by buf may not be
+  ;; under version control per se.
+  (or (and buffer-file-name
+           (file-name-directory buffer-file-name))
+      default-directory))
 
 ;;;###autoload (autoload 'make-eproj-matching-tag "eproj")
 ;;;###autoload (autoload 'eproj-matching-tag/major-mode "eproj")
