@@ -11016,6 +11016,30 @@ _|_bar")
    "  liftReadList      = liftReadListDefault"
    ""))
 
+(vim-tests--test-fresh-buffer-contents-equivalent-inits-and-commands-all-known-inits
+    vim-tests/substitute-8
+  ((regular  (execute-kbd-macro (kbd "v <down> s s / foo / bar <return>")))
+   (linewise (execute-kbd-macro (kbd "V <down> s s / foo / bar <return>"))))
+  ((a
+    (tests-utils--multiline
+     ""
+     "foo"
+     "_|_"
+     "foo"
+     "foo"
+     ""
+     "quux"
+     "")))
+  (tests-utils--multiline
+   ""
+   "foo"
+   ""
+   "bar"
+   "bar_|_"
+   ""
+   "quux"
+   ""))
+
 (vim-tests--test-fresh-buffer-contents-init-standard-modes
     vim-tests/substitute-adjacent-1
     (execute-kbd-macro (kbd "s % s / f o o / b a r <return>"))

@@ -307,8 +307,12 @@ positions within (point-min) and (point-max) and not at
                                      (line-beginning-position)))
                                 (e (save-excursion
                                      (goto-char pos2)
-                                     (- (line-end-position)
-                                        (if (eq type 'inclusive) 1 0)))))
+                                     ;; On empty lines -1 introduces by inclusive motions
+                                     ;; may put us too far behind so make sure to not go
+                                     ;; past line start.
+                                     (max b
+                                          (- (line-end-position)
+                                             (if (eq type 'inclusive) 1 0))))))
                            (cap-floor e b pos2)))))
 
     (vim-make-motion-struct :has-begin has-begin
