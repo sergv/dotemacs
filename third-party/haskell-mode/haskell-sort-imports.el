@@ -79,6 +79,8 @@ within that region."
 
   str-before-import-list
 
+  trailing-comment
+
   ;; import-list-pos ;; either nil or integer position of the opening space after which opening paren starts.
   ;; import-list
   )
@@ -133,7 +135,11 @@ within that region."
 
 (defun haskell-sort-imports--asymmetric-append-import-lists (regular-import with-hiding-import k)
   (let ((regular (haskell-import-import-list regular-import))
-        (with-hiding (haskell-import-import-list with-hiding-import)))
+        (with-hiding (haskell-import-import-list with-hiding-import))
+        (trailing-comment
+         (haskell-sort-imports--combine-trailing-comments
+          (haskell-import-trailing-comment regular-import)
+          (haskell-import-trailing-comment with-hiding-import))))
     (cl-assert (or (haskell-import-list-p regular) (null regular)))
     ;; hiding must always come with an import list
     (cl-assert (haskell-import-list-p with-hiding))
@@ -168,9 +174,17 @@ within that region."
                     :end-str     (haskell-import-list-end-str with-hiding)
                     :entries     (nreverse filtered-entries)
                     :longest-sep (haskell-import-list-longest-sep with-hiding))
-                   (haskell-import-str-before-import-list with-hiding-import)))
+                   (haskell-import-str-before-import-list with-hiding-import)
+                   trailing-comment))
       ;; If regular is missing (i.e. wildcard) then hiding gets subsumed.
-      (funcall k nil nil (haskell-import-str-before-import-list regular-import)))))
+      (funcall k nil nil (haskell-import-str-before-import-list regular-import) trailing-comment))))
+
+(defun haskell-sort-imports--combine-trailing-comments (comment-a comment-b)
+  (if (and comment-a comment-b)
+      (error "Cannot pick between two non-nil trailing comments: ‘%s’ and ‘%s’"
+             comment-a
+             comment-b)
+    (or comment-a comment-b)))
 
 (defvar haskell-sort-imports--parens-syntax-table
   (let ((tbl (make-syntax-table)))
@@ -287,6 +301,7 @@ entities. Entities must be valid Haskell import/export names. E.g.
 (cl-defstruct haskell-import-group-key
   mod-name
   qualified-as ;; may be nil
+  trailing-comment
   )
 
 (defun haskell-sort-imports--derive-import-group-key (import)
@@ -295,7 +310,8 @@ entities. Entities must be valid Haskell import/export names. E.g.
    :mod-name (haskell-import-mod-name import)
    :qualified-as (when (haskell-import-is-qualified? import)
                    (or (haskell-import-qualified-as-name import)
-                       (haskell-import-mod-name import)))))
+                       (haskell-import-mod-name import)))
+   :trailing-comment (haskell-import-trailing-comment import)))
 
 (defun haskell-sort-imports--parse-import-statement (str)
   (cl-assert (stringp str))
@@ -315,7 +331,8 @@ entities. Entities must be valid Haskell import/export names. E.g.
                         (haskell-sort-imports--parse-import-list
                          (substring str import-list-pos)))
 
-         :str-before-import-list (substring str nil import-list-pos)))
+         :str-before-import-list (substring str nil import-list-pos)
+         :trailing-comment (match-string 13 str)))
     (error "Malformed import: %s" str)))
 
 (defun haskell-import-merge (a b)
@@ -351,33 +368,36 @@ entities. Entities must be valid Haskell import/export names. E.g.
         :import-list (haskell-sort-imports--symmetric-append-import-lists (haskell-import-import-list a)
                                                                           (haskell-import-import-list b))
 
-        :str-before-import-list merged-str-before-import-list))
+        :str-before-import-list merged-str-before-import-list
+        :trailing-comment (haskell-sort-imports--combine-trailing-comments
+                           (haskell-import-trailing-comment a)
+                           (haskell-import-trailing-comment b))))
       (`(,(pred haskell-import-is-hiding?) . ,(pred (not haskell-import-is-hiding?)))
        (haskell-sort-imports--asymmetric-append-import-lists
         b
         a
-        (lambda (is-hiding? merged-import-list merged-str-before-import)
+        (lambda (is-hiding? merged-import-list merged-str-before-import trailing-comment)
           (make-haskell-import
            :mod-name mod-name
            :is-qualified? is-qualified?
            :qualified-as-name qualified-as-name
-
            :is-hiding? is-hiding?
            :import-list merged-import-list
-           :str-before-import-list merged-str-before-import))))
+           :str-before-import-list merged-str-before-import
+           :trailing-comment trailing-comment))))
       (`(,(pred (not haskell-import-is-hiding?)) . ,(pred haskell-import-is-hiding?))
        (haskell-sort-imports--asymmetric-append-import-lists
         a
         b
-        (lambda (is-hiding? merged-import-list merged-str-before-import)
+        (lambda (is-hiding? merged-import-list merged-str-before-import trailing-comment)
           (make-haskell-import
            :mod-name mod-name
            :is-qualified? is-qualified?
            :qualified-as-name qualified-as-name
-
            :is-hiding? is-hiding?
            :import-list merged-import-list
-           :str-before-import-list merged-str-before-import))))
+           :str-before-import-list merged-str-before-import
+           :trailing-comment trailing-comment))))
       (`(,(pred (not haskell-import-is-hiding?)) . ,(pred (not haskell-import-is-hiding?)))
        (make-haskell-import
         :mod-name mod-name
@@ -388,7 +408,10 @@ entities. Entities must be valid Haskell import/export names. E.g.
         :import-list (haskell-sort-imports--symmetric-append-import-lists (haskell-import-import-list a)
                                                                           (haskell-import-import-list b))
 
-        :str-before-import-list merged-str-before-import-list)))))
+        :str-before-import-list merged-str-before-import-list
+        :trailing-comment (haskell-sort-imports--combine-trailing-comments
+                           (haskell-import-trailing-comment a)
+                           (haskell-import-trailing-comment b)))))))
 
 (defun haskell-sort-imports--combine-group (_group-key grouped-imports)
   (foldl #'haskell-import-merge (car grouped-imports) (cdr grouped-imports)))

@@ -419,6 +419,13 @@ otherwise results will be incorrect.")
              "("
              (* ws))
            (* nonl))
+        (? (group-n 13
+             (* (any ?\s ?\t))
+             (or (seq "--"
+                      (* nonl))
+                 (seq "{-"
+                      (* nonl)
+                      "-}"))))
         (* (any ?\s ?\t))
         eol)))
 

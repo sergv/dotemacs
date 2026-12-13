@@ -11794,6 +11794,62 @@ Entries should be a list of of elements of the form
    "import Sasha.TTH"
    ""))
 
+(haskell-tests--test-buffer-contents
+    haskell-tests/sort-imports-9aa
+    (haskell-sort-imports)
+  (tests-utils--multiline
+   ""
+   "import Foo -- foo"
+   "_|_import Bar"
+   "")
+  (tests-utils--multiline
+   ""
+   "_|_import Bar"
+   "import Foo -- foo"
+   ""))
+
+(haskell-tests--test-buffer-contents
+    haskell-tests/sort-imports-9ab
+    (haskell-sort-imports)
+  (tests-utils--multiline
+   ""
+   "import Foo {- foo -}"
+   "_|_import Bar"
+   "")
+  (tests-utils--multiline
+   ""
+   "_|_import Bar"
+   "import Foo {- foo -}"
+   ""))
+
+(haskell-tests--test-buffer-contents
+    haskell-tests/sort-imports-9ba
+    (haskell-sort-imports)
+  (tests-utils--multiline
+   ""
+   "import Foo (foo) -- foo"
+   "_|_import Bar"
+   "")
+  (tests-utils--multiline
+   ""
+   "_|_import Bar"
+   "import Foo (foo) -- foo"
+   ""))
+
+(haskell-tests--test-buffer-contents
+    haskell-tests/sort-imports-9bb
+    (haskell-sort-imports)
+  (tests-utils--multiline
+   ""
+   "import Foo (foo) {- foo -}"
+   "_|_import Bar"
+   "")
+  (tests-utils--multiline
+   ""
+   "_|_import Bar"
+   "import Foo (foo) {- foo -}"
+   ""))
+
 (ert-deftest haskell-tests/haskell-sort-imports--group-imports-1 ()
   (should (equal (haskell-sort-imports--group-imports
                   '("import Foo"
